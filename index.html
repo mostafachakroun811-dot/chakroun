@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b3d91">
+<title>Chakroun</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b3d91'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%93%9E%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0b3d91;color:#fff;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#072a66}
+header b{color:#ffd21f;font-size:22px;flex:1}
+button{font:inherit;border:0;border-radius:20px;padding:9px 16px;background:#ffd21f;color:#072a66;font-weight:700}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center}
+#chat{flex:1;display:flex;flex-direction:column;min-height:0}
+#msgs{flex:1;overflow:auto;padding:12px}
+.m{background:#fff;color:#111;border-radius:14px;padding:8px 12px;margin:6px 0;width:fit-content;max-width:85%;overflow-wrap:anywhere}
+.m.me{background:#ffd21f;margin-inline-start:auto}
+.m small{display:block;color:#0b3d91;font-weight:700}
+form{display:flex;gap:8px;padding:10px;background:#072a66}
+input{flex:1;min-width:0;font:inherit;border:0;border-radius:20px;padding:9px 14px}
+#admin{background:#072a66;padding:8px 16px;max-height:35vh;overflow:auto}
+.u{display:flex;gap:6px;align-items:center;margin:6px 0;font-size:14px}
+.u span{flex:1;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <svg width="40" height="40" viewBox="0 0 100 100" aria-label="Chakroun">
+    <circle cx="50" cy="50" r="48" fill="#ffd21f"/>
+    <circle cx="36" cy="40" r="6" fill="#0b3d91"/><circle cx="64" cy="40" r="6" fill="#0b3d91"/>
+    <path d="M28 60q22 28 44 0" stroke="#0b3d91" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </svg>
+  <b>Chakroun</b>
+  <button id="call" hidden>📞 فيديو</button>
+  <button id="out" hidden>خروج</button>
+</header>
+
+<div id="gate" class="center">
+  <p id="status">مرحبا بيك فـ Chakroun</p>
+  <button id="in">دخل بحساب Google</button>
+</div>
+
+<div id="admin" hidden><b>الأعضاء</b><div id="users"></div></div>
+
+<div id="chat" hidden>
+  <div id="msgs"></div>
+  <form id="f"><input id="t" maxlength="1000" placeholder="كتب رسالة..." autocomplete="off"><button>صيفط</button></form>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,addDoc,collection,query,orderBy,limitToLast,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ===== 1) بدل هادو بالمعلومات ديالك من Firebase =====
+const firebaseConfig = {
+  apiKey: "AIzaSyAqmkinEHDquAVLL3d7Q3Q_72h2P7XSoCo",
+  authDomain: "chakroun-a017a.firebaseapp.com",
+  projectId: "chakroun-a017a",
+  appId: "1:392266869358:web:0eaa91b87a16632c23547f"
+};
+// ===== 2) الإيمايل ديالك (المدير) =====
+const ADMIN = "mostafachakroun811@gmail.com";
+// ===================================
+
+const $ = id => document.getElementById(id);
+if (firebaseConfig.apiKey === "PUT_API_KEY") {
+  $("status").textContent = "خاصك تزيد معلومات Firebase فالملف";
+  $("in").hidden = true;
+  throw new Error("no config");
+}
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+let stops = [], room = null, chatOn = false;
+
+$("in").onclick = () => signInWithPopup(auth, new GoogleAuthProvider())
+  .catch(e => $("status").textContent = "وقع مشكل: " + e.code);
+$("out").onclick = () => signOut(auth).then(() => location.reload());
+$("call").onclick = () => room && window.open("https://meet.jit.si/" + room, "_blank");
+
+const fail = e => $("status").textContent = "وقع مشكل: " + e.code;
+
+onAuthStateChanged(auth, async user => {
+  stops.forEach(s => s()); stops = []; chatOn = false;
+  $("in").hidden = !!user; $("out").hidden = !user;
+  if (!user) return;
+  if (user.email === ADMIN) {
+    const r = doc(db, "config", "room");
+    const s = await getDoc(r);
+    if (!s.exists()) await setDoc(r, {name: "chakroun-" + crypto.randomUUID()});
+    openChat(user);
+    watchUsers();
+    return;
+  }
+  const me = doc(db, "users", user.uid);
+  if (!(await getDoc(me)).exists())
+    await setDoc(me, {name: user.displayName, email: user.email, status: "pending"});
+  stops.push(onSnapshot(me, s => {
+    const st = s.data()?.status;
+    if (st === "approved") return openChat(user);
+    if (chatOn) return location.reload();
+    $("status").textContent = st === "blocked" ? "ما تقبلش الطلب ديالك" : "⏳ نتا فقائمة الانتظار، تسنى القبول";
+  }, fail));
+});
+
+function openChat(user) {
+  if (chatOn) return;
+  chatOn = true;
+  $("gate").hidden = true; $("chat").hidden = false;
+  stops.push(onSnapshot(doc(db, "config", "room"), s => {
+    room = s.data()?.name; $("call").hidden = !room;
+  }));
+  const q = query(collection(db, "messages"), orderBy("at"), limitToLast(100));
+  stops.push(onSnapshot(q, snap => {
+    $("msgs").replaceChildren(...snap.docs.map(d => {
+      const m = d.data(), el = document.createElement("div"), n = document.createElement("small");
+      el.className = "m" + (m.uid === user.uid ? " me" : "");
+      n.textContent = m.name;
+      el.append(n, m.text);
+      return el;
+    }));
+    $("msgs").scrollTop = $("msgs").scrollHeight;
+  }));
+  $("f").onsubmit = e => {
+    e.preventDefault();
+    const text = $("t").value.trim();
+    if (!text) return;
+    $("t").value = "";
+    addDoc(collection(db, "messages"), {uid: user.uid, name: user.displayName, text, at: serverTimestamp()})
+      .catch(err => alert("ما تصيفطاتش: " + err.code));
+  };
+}
+
+function watchUsers() {
+  $("admin").hidden = false;
+  stops.push(onSnapshot(collection(db, "users"), snap => {
+    $("users").replaceChildren(...snap.docs.map(d => {
+      const u = d.data(), row = document.createElement("div"), s = document.createElement("span");
+      row.className = "u";
+      const label = {pending: "⏳", approved: "✅", blocked: "⛔"}[u.status];
+      s.textContent = `${label} ${u.name} (${u.email})`;
+      row.append(s);
+      for (const [txt, status] of [["قبل", "approved"], ["حظر", "blocked"]]) {
+        const b = document.createElement("button");
+        b.textContent = txt;
+        b.onclick = () => updateDoc(d.ref, {status});
+        row.append(b);
+      }
+      return row;
+    }));
+  }));
+}
+</script>
+</body>
+</html>
