@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1a1a1e">
+<title>Chakroun Montage</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:#fff;background:#07142f radial-gradient(circle at 80% 0,#1b52c0,#07142f 60%) fixed;min-height:100vh}
+main{max-width:480px;margin:auto;padding:16px}
+h1{text-align:center;color:#ffd21f;margin:8px 0 4px;font-size:28px}
+.sub{text-align:center;color:#b9c8ee;margin:0 0 16px}
+.card{background:#ffffff12;border:1px solid #ffffff24;border-radius:22px;padding:14px;margin-bottom:12px;box-shadow:0 10px 30px #0004}
+label{display:block;margin:12px 0 6px;font-weight:600}
+input,select{width:100%;font:inherit;padding:11px;border-radius:12px;border:0;background:#fff;color:#111}
+input[type=range]{padding:0;background:none;accent-color:#ffd21f}
+button,.btn{display:block;width:100%;font:inherit;font-weight:700;text-align:center;text-decoration:none;border:0;border-radius:14px;padding:12px;margin-top:10px;background:linear-gradient(135deg,#ffe36b,#ffc400);color:#07142f}
+button:disabled{opacity:.5}
+canvas{display:block;max-width:100%;max-height:55vh;margin:auto;border-radius:16px;background:#000}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.mini{padding:6px;font-size:14px}
+summary{font-weight:700}
+small{color:#b9c8ee}
+[hidden]{display:none!important}
+body.editing{background:#1a1a1e}
+body.editing main{padding:8px 8px 96px}
+body.editing h1,body.editing .sub{display:none}
+.top{display:flex;gap:8px;align-items:center}.top>*{margin:0}
+#size{flex:1;background:#2a2a30;color:#fff}
+#export{width:auto;background:#0a6cff;color:#fff}
+#cv{width:100%;object-fit:contain;background:none;height:46vh;max-height:46vh;border-radius:4px;margin:8px auto;touch-action:none}
+.ctrl{display:flex;align-items:center;gap:8px;direction:ltr}.ctrl button{width:56px;margin:0;background:none;color:#fff;font-size:22px}
+#time{flex:1;font-size:14px}
+#tl{direction:ltr;position:relative;margin:8px 0}
+.track{position:relative;height:36px;margin-bottom:6px;background:#26262c;border-radius:6px;overflow:hidden}
+.track.video{height:56px}
+.blk{position:absolute;top:0;bottom:0;margin:0;padding:0 4px;width:auto;border-radius:6px;border:2px solid #1a1a1e;font-size:12px;overflow:hidden;white-space:nowrap;color:#fff;background:#4a4a55}
+.blk.sel{border-color:#ffc400}
+#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;pointer-events:none}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:#111114;padding:6px}
+#bar button{flex:1 0 64px;margin:0;padding:6px 2px;background:none;color:#fff;font-size:12px}
+#bar button.on{color:#ffc400}
+#bar span{display:block;font-size:22px}
+</style>
+</head>
+<body>
+<main>
+<h1>🎬 Chakroun Montage</h1>
+<p class="sub">صاوب الفيديو ديالك من تيليفونك</p>
+<p id="status" style="text-align:center">تسنى شوية...</p>
+
+<form id="quiz" class="card" hidden>
+  <label>سميتك</label><input name="name" required maxlength="60">
+  <label>علاش بغيتي تدخل للتطبيق؟</label><input name="want" required maxlength="200">
+  <label>شكون اللي ورا هاد التطبيق؟</label><input name="who" required maxlength="200">
+  <label>واش سبق ليك سمعتي بيه فالسوشيال ميديا؟</label>
+  <select name="heard" required><option value="">اختار</option><option>نعم</option><option>لا</option></select>
+  <label>واش متابع صفحة مصطفى شقرون ففيسبوك؟</label>
+  <select name="follow" required><option value="">اختار</option><option>نعم</option><option>لا</option></select>
+  <button>دخل للتطبيق ✨</button>
+  <p><small>الأجوبة ديالك كيشوفها صاحب التطبيق. الفيديوهات كتبقى فتيليفونك.</small></p>
+</form>
+
+<section id="editor" hidden>
+  <div class="top">
+    <select id="size" aria-label="القياس"><option value="720x1280">طويل (TikTok / Reels)</option><option value="720x720">مربع</option><option value="1280x720">عريض (YouTube)</option></select>
+    <button id="export">⬆️ صدّر</button>
+  </div>
+  <a id="save" class="btn" hidden>⬇️ نزل الفيديو</a>
+  <canvas id="cv" width="720" height="1280"></canvas>
+  <div class="ctrl"><span id="time">0:00 / 0:00</span><button id="play" aria-label="شوف">▶</button><button id="stop" aria-label="حبس">⏸</button></div>
+  <div id="tl">
+    <div class="track" id="tMusic"></div><div class="track" id="tText"></div><div class="track" id="tImg"></div><div class="track video" id="tVideo"></div>
+    <div id="head"></div>
+  </div>
+  <label class="btn">➕ زيد فيديو<input id="add" type="file" accept="video/*" multiple hidden></label>
+
+  <div class="card panel" id="p-music" hidden>
+    <label>موسيقى</label><input id="music" type="file" accept="audio/*">
+    <label>صوت الموسيقى</label><input id="mvol" type="range" min="0" max="100" value="60">
+    <label>صوت الفيديو</label><input id="vvol" type="range" min="0" max="100" value="100">
+  </div>
+  <div class="card panel" id="p-text" hidden>
+    <label>الكتابة</label><input id="text" maxlength="60" placeholder="كتب هنا...">
+    <label>الستيل</label><select id="style"><option value="box">خلفية بيضا</option><option value="yellow">صفر</option></select>
+    <label>الحجم</label><input id="tsize" type="range" min="28" max="100" value="56">
+    <label>كتبان من (ثانية)</label><input id="tfrom" type="number" min="0" step="0.5" value="0">
+    <label>شحال تبقى (0 = حتى للآخر)</label><input id="tdur" type="number" min="0" step="0.5" value="0">
+    <small>جر الكتابة بصباعك فوق الفيديو باش تحركها.</small>
+  </div>
+  <div class="card panel" id="p-img" hidden>
+    <label>صورة فوق الفيديو</label><input id="img" type="file" accept="image/*">
+    <label>الحجم</label><input id="isize" type="range" min="10" max="100" value="55">
+    <label>الميلان</label><input id="irot" type="range" min="-45" max="45" value="-5">
+    <label>كتبان من (ثانية)</label><input id="ifrom" type="number" min="0" step="0.5" value="0">
+    <label>شحال تبقى (0 = حتى للآخر)</label><input id="idur" type="number" min="0" step="0.5" value="0">
+    <button id="idel">🗑️ حيد الصورة</button>
+    <small>جر الصورة بصباعك فوق الفيديو باش تحركها.</small>
+  </div>
+  <div class="card panel" id="p-trim" hidden><div id="clips"></div></div>
+  <div class="card panel" id="p-filter" hidden>
+    <label>الفلتر</label><select id="filter"><option value="none">عادي</option><option value="grayscale(1)">أبيض وأسود</option><option value="saturate(1.7) contrast(1.1)">ألوان قوية</option><option value="sepia(.7)">قديم</option><option value="brightness(1.25)">مضوي</option></select>
+    <label>قوة الفلتر</label><input id="power" type="range" min="0" max="100" value="100">
+  </div>
+  <p><small>ملي تصدّر، خلي التطبيق محلول حتى يسالي.</small></p>
+  <nav id="bar">
+    <button data-p="trim"><span>✂️</span>قص وتقسيم</button>
+    <button data-p="text"><span>🔤</span>كتابة</button>
+    <button data-p="img"><span>🖼️</span>صورة</button>
+    <button data-p="music"><span>🎵</span>الصوت</button>
+    <button data-p="filter"><span>🎨</span>فلتر</button>
+  </nav>
+</section>
+
+<section id="admin" hidden><div id="list"></div></section>
+<button id="login" hidden>دخول المدير بـ Google</button>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,query,orderBy,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAqmkinEHDquAVLL3d7Q3Q_72h2P7XSoCo",
+  authDomain: "chakroun-a017a.firebaseapp.com",
+  projectId: "chakroun-a017a",
+  appId: "1:392266869358:web:0eaa91b87a16632c23547f"
+}, "montage");
+const ADMIN = "mostafachakroun811@gmail.com";
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const fail = e => { $("status").hidden = false; $("status").textContent = "وقع مشكل: " + (e.code || e.message); };
+const show = id => { $("status").hidden = true; $(id).hidden = false; document.body.classList.toggle("editing", id === "editor"); };
+
+// ===== المونتاج =====
+const cv = $("cv"), g = cv.getContext("2d");
+let clips = [], current = null, run = 0, ac, recordOut, music = null;
+let T = 0, sel = 0, pic = null;
+const tp = {x: .5, y: .85}, ip = {x: .5, y: .65};
+const len = c => (c.end - c.start) / c.speed;
+const total = () => clips.reduce((n, c) => n + len(c), 0);
+const fmt = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+const visible = (from, dur) => { const a = +$(from).value, d = +$(dur).value; return T >= a && (!d || T < a + d); };
+// الصوت كيدوز من WebAudio، داكشي علاش كنتحكمو فيه بـ gain
+const volumes = () => {
+  clips.forEach(c => { if (c.v.gain) c.v.gain.gain.value = $("vvol").value / 100; });
+  if (music?.gain) music.gain.gain.value = $("mvol").value / 100;
+};
+
+async function audio() {
+  if (!ac) { ac = new AudioContext(); recordOut = ac.createMediaStreamDestination(); }
+  await ac.resume();
+}
+function wire(el) {
+  if (el.wired) return;
+  const s = ac.createMediaElementSource(el);
+  el.gain = ac.createGain(); s.connect(el.gain); el.gain.connect(ac.destination); el.gain.connect(recordOut); el.wired = true;
+}
+const once = (el, ev) => new Promise((ok, no) => {
+  el.addEventListener(ev, ok, {once: true});
+  el.addEventListener("error", no, {once: true});
+});
+async function seek(v, t) {
+  if (Math.abs(v.currentTime - t) < .05) return;
+  const done = once(v, "seeked"); v.currentTime = t; await done;
+}
+function draw() {
+  g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  if (current?.videoWidth) {
+    const s = Math.min(cv.width / current.videoWidth, cv.height / current.videoHeight);
+    const w = current.videoWidth * s, h = current.videoHeight * s;
+    const x = (cv.width - w) / 2, y = (cv.height - h) / 2;
+    g.drawImage(current, x, y, w, h);
+    if ($("filter").value !== "none") {
+      g.filter = $("filter").value; g.globalAlpha = $("power").value / 100;
+      g.drawImage(current, x, y, w, h);
+      g.filter = "none"; g.globalAlpha = 1;
+    }
+  }
+  if (pic && visible("ifrom", "idur")) {
+    const w = cv.width * $("isize").value / 100, h = w * pic.height / pic.width;
+    g.save(); g.translate(cv.width * ip.x, cv.height * ip.y); g.rotate($("irot").value * Math.PI / 180);
+    g.drawImage(pic, -w / 2, -h / 2, w, h); g.restore();
+  }
+  const t = $("text").value;
+  if (t && visible("tfrom", "tdur")) {
+    const size = +$("tsize").value, max = cv.width - 80;
+    g.font = `bold ${size}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl";
+    const lines = [""];
+    for (const word of t.split(" ")) {
+      const next = (lines.at(-1) + " " + word).trim();
+      if (lines.at(-1) && g.measureText(next).width > max) lines.push(word); else lines[lines.length - 1] = next;
+    }
+    const lh = size * 1.4, x = cv.width * tp.x, top = cv.height * tp.y - lh * lines.length / 2;
+    if ($("style").value === "box") {
+      const w = Math.min(max, Math.max(...lines.map(l => g.measureText(l).width))) + 40;
+      g.fillStyle = "#fff"; g.fillRect(x - w / 2, top, w, lh * lines.length); g.fillStyle = "#000";
+    } else { g.lineWidth = 8; g.strokeStyle = "#000"; g.fillStyle = "#ffd21f"; }
+    lines.forEach((l, i) => {
+      const y = top + lh * (i + .5);
+      if ($("style").value !== "box") g.strokeText(l, x, y, max);
+      g.fillText(l, x, y, max);
+    });
+  }
+  const all = total();
+  $("time").textContent = fmt(T) + " / " + fmt(all);
+  $("head").style.left = (all ? Math.min(1, T / all) * 100 : 0) + "%";
+}
+function timeline() {
+  const all = total();
+  const block = (text, from, width, click, on) => {
+    const b = document.createElement("button"); b.className = "blk" + (on ? " sel" : ""); b.textContent = text;
+    b.style.left = from + "%"; b.style.width = width + "%"; b.onclick = click; return b;
+  };
+  let at = 0;
+  $("tVideo").replaceChildren(...clips.map((c, i) => {
+    const from = at; at += len(c);
+    return block("🎬 " + len(c).toFixed(1), from / all * 100, len(c) / all * 100, () => {
+      stop(); sel = i; T = from; current = c.v; c.v.currentTime = c.start; open("trim"); listClips();
+    }, i === sel);
+  }));
+  const span = (id, text, from, dur, panel) => {
+    const a = from && all ? Math.min(100, +$(from).value / all * 100) : 0;
+    const d = dur && all && +$(dur).value ? Math.min(100 - a, +$(dur).value / all * 100) : 100 - a;
+    $(id).replaceChildren(block(text, a, d, () => open(panel)));
+  };
+  span("tMusic", music ? "🎵 الموسيقى" : "🎵 زيد موسيقى", null, null, "music");
+  span("tText", $("text").value || "🔤 زيد كتابة", "tfrom", "tdur", "text");
+  span("tImg", pic ? "🖼️ الصورة" : "🖼️ زيد صورة", "ifrom", "idur", "img");
+}
+function open(name) {
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "p-" + name);
+  document.querySelectorAll("#bar button").forEach(b => b.classList.toggle("on", b.dataset.p === name));
+}
+(function loop() { draw(); requestAnimationFrame(loop); })();
+
+function stop() { run++; clips.forEach(c => c.v.pause()); music?.pause(); }
+async function playAll(rec) {
+  stop();
+  const me = run;
+  await audio();
+  if (music) { wire(music); music.currentTime = 0; }
+  for (const c of clips) {
+    if (me !== run) return false;
+    if (rec?.state === "recording") rec.pause();
+    music?.pause();
+    wire(c.v); await seek(c.v, c.start); c.v.playbackRate = c.speed; current = c.v; volumes(); T = clips.slice(0, clips.indexOf(c)).reduce((n, x) => n + len(x), 0); await c.v.play(); draw();
+    if (rec) rec.state === "inactive" ? rec.start() : rec.resume();
+    music?.play();
+    const base = T;
+    while (me === run && !c.v.ended && c.v.currentTime < c.end) { T = base + (c.v.currentTime - c.start) / c.speed; await new Promise(requestAnimationFrame); }
+    c.v.pause();
+  }
+  music?.pause();
+  return me === run;
+}
+function listClips() {
+  sel = Math.max(0, Math.min(sel, clips.length - 1));
+  timeline();
+  $("clips").replaceChildren(...clips.map((c, i) => {
+    const box = document.createElement("div"); box.className = "card";
+    const name = document.createElement("small"); box.append(name);
+    const label = () => name.textContent = `مقطع ${i + 1}: من ${c.start.toFixed(1)} حتى ${c.end.toFixed(1)} ثانية`;
+    for (const key of ["start", "end"]) {
+      const r = document.createElement("input");
+      Object.assign(r, {type: "range", min: 0, max: c.v.duration, step: .1, value: c[key]});
+      r.setAttribute("aria-label", key === "start" ? "البداية" : "النهاية");
+      r.oninput = () => {
+        stop(); c[key] = +r.value;
+        if (c.end - c.start < .5) {
+          if (key === "start") c.start = Math.max(0, c.end - .5); else c.end = Math.min(c.v.duration, c.start + .5);
+          r.value = c[key];
+        }
+        current = c.v; c.v.currentTime = c[key]; label(); timeline();
+      };
+      const t = document.createElement("label"); t.textContent = key === "start" ? "البداية" : "النهاية";
+      box.append(t, r);
+    }
+    const row = document.createElement("div"); row.className = "row";
+    for (const [txt, act] of [["⬆️ قدّم", () => { if (i) { [clips[i - 1], clips[i]] = [clips[i], clips[i - 1]]; sel = i - 1; } }],
+                              ["🗑️ حيد", () => { clips.splice(i, 1); current = clips[0]?.v || null; }]]) {
+      const b = document.createElement("button"); b.className = "mini"; b.textContent = txt;
+      b.onclick = () => { stop(); act(); listClips(); };
+      row.append(b);
+    }
+    box.append(row);
+    const sl = document.createElement("label"); sl.textContent = "السرعة";
+    const sp = document.createElement("select");
+    for (const x of [0.5, 1, 1.5, 2]) sp.add(new Option("x" + x, x));
+    sp.value = c.speed; sp.setAttribute("aria-label", "السرعة");
+    sp.onchange = () => { stop(); c.speed = +sp.value; timeline(); };
+    const cl = document.createElement("label"); cl.textContent = "بلاصة التقسيم";
+    const cut = document.createElement("input");
+    Object.assign(cut, {type: "range", min: 0, max: c.v.duration, step: .1, value: (c.start + c.end) / 2, className: "cut"});
+    cut.oninput = () => { stop(); current = c.v; c.v.currentTime = +cut.value; };
+    const sb = document.createElement("button"); sb.className = "mini split"; sb.textContent = "✂️ قسم من هنا";
+    sb.onclick = async () => {
+      stop();
+      const t = +cut.value;
+      if (t - c.start < .5 || c.end - t < .5) return alert("اختار بلاصة فوسط المقطع");
+      sb.disabled = true;
+      try {
+        const v = await load(c.v.src);
+        const at = clips.indexOf(c);
+        if (at < 0) return;
+        clips.splice(at + 1, 0, {v, start: t, end: c.end, speed: c.speed});
+        c.end = t; listClips();
+      } catch { alert("ما قدرتش نقسم هاد المقطع"); sb.disabled = false; }
+    };
+    box.append(sl, sp, cl, cut, sb); label(); box.hidden = i !== sel;
+    return box;
+  }));
+}
+async function load(src) {
+  const v = document.createElement("video");
+  v.playsInline = true; v.preload = "auto"; v.src = src;
+  await once(v, "loadeddata");
+  if (!isFinite(v.duration)) throw new Error("duration");
+  return v;
+}
+$("add").onchange = async e => {
+  for (const f of e.target.files) {
+    try {
+      const v = await load(URL.createObjectURL(f));
+      clips.push({v, start: 0, end: v.duration, speed: 1}); current = v;
+    } catch { alert("هاد الفيديو ما خدمش: " + f.name); }
+  }
+  e.target.value = ""; listClips();
+};
+$("music").onchange = e => {
+  stop();
+  const f = e.target.files[0];
+  music = f ? new Audio(URL.createObjectURL(f)) : null;
+  if (music) music.loop = true;
+  timeline();
+};
+document.querySelectorAll("#bar button").forEach(b => b.onclick = () => open(b.dataset.p));
+$("vvol").oninput = $("mvol").oninput = volumes;
+for (const id of ["text", "tfrom", "tdur", "ifrom", "idur"]) $(id).oninput = timeline;
+$("img").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => { pic = im; timeline(); };
+  im.onerror = () => alert("هاد الصورة ما خدماتش");
+  im.src = URL.createObjectURL(f);
+};
+$("idel").onclick = () => { pic = null; $("img").value = ""; timeline(); };
+let drag = null;
+const point = e => { const r = cv.getBoundingClientRect(); const s = Math.min(r.width / cv.width, r.height / cv.height), w = cv.width * s, h = cv.height * s; return {x: (e.clientX - r.left - (r.width - w) / 2) / w, y: (e.clientY - r.top - (r.height - h) / 2) / h}; };
+const move = e => { if (!drag) return; const p = point(e); drag.x = Math.min(1, Math.max(0, p.x)); drag.y = Math.min(1, Math.max(0, p.y)); };
+cv.onpointerdown = e => {
+  const p = point(e), far = o => Math.hypot(p.x - o.x, p.y - o.y);
+  const items = [$("text").value && tp, pic && ip].filter(Boolean).sort((a, b) => far(a) - far(b));
+  drag = items[0] || null; cv.setPointerCapture(e.pointerId); move(e);
+};
+cv.onpointermove = move;
+cv.onpointerup = cv.onpointercancel = () => drag = null;
+timeline();
+$("size").onchange = e => { [cv.width, cv.height] = e.target.value.split("x").map(Number); };
+$("play").onclick = () => clips.length ? playAll().catch(e => alert("وقع مشكل: " + e.message)) : alert("زيد فيديو هو الأول");
+$("stop").onclick = stop;
+$("export").onclick = async () => {
+  if (!clips.length) return alert("زيد فيديو هو الأول");
+  if (!window.MediaRecorder || !cv.captureStream) return alert("استعمل Chrome");
+  $("export").disabled = true; $("save").hidden = true; $("export").textContent = "⏳ كيتصاوب...";
+  try {
+    await audio();
+    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...recordOut.stream.getAudioTracks()]);
+    const type = ["video/mp4", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "video/webm";
+    const rec = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: 5e6});
+    const parts = [];
+    rec.ondataavailable = e => parts.push(e.data);
+    const finished = await playAll(rec);
+    if (rec.state !== "inactive") {
+      const done = new Promise(ok => rec.onstop = ok); rec.stop(); await done;
+    }
+    if (finished) {
+      $("save").href = URL.createObjectURL(new Blob(parts, {type}));
+      $("save").download = "chakroun." + (type.includes("mp4") ? "mp4" : "webm");
+      $("save").hidden = false;
+    }
+  } catch (err) { alert("وقع مشكل: " + err.message); }
+  $("export").disabled = false; $("export").textContent = "⬆️ صدّر";
+};
+
+// ===== الدخول =====
+function watchAnswers() {
+  show("admin");
+  onSnapshot(query(collection(db, "answers"), orderBy("at", "desc")), snap => {
+    const title = document.createElement("h3");
+    title.textContent = "عدد الأجوبة: " + snap.size;
+    $("list").replaceChildren(title, ...snap.docs.map(d => {
+      const a = d.data(), box = document.createElement("details"), sum = document.createElement("summary");
+      box.className = "card";
+      sum.textContent = `${a.name} | متابع: ${a.follow}`;
+      box.append(sum);
+      for (const [k, v] of [["علاش بغا يدخل", a.want], ["شكون ورا التطبيق", a.who], ["سمع بيه", a.heard], ["متابع الصفحة", a.follow]]) {
+        const p = document.createElement("p"); p.textContent = k + ": " + v; box.append(p);
+      }
+      const del = document.createElement("button");
+      del.textContent = "مسح"; del.className = "mini";
+      del.onclick = () => confirm("تمسح هاد الجواب؟") && deleteDoc(d.ref).catch(fail);
+      box.append(del);
+      return box;
+    }));
+  }, fail);
+}
+
+if (location.search.includes("admin")) {
+  let watching = false;
+  $("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail);
+  onAuthStateChanged(auth, u => {
+    if (u?.email !== ADMIN) { $("status").textContent = "هاد الصفحة للمدير فقط"; $("login").hidden = false; return; }
+    $("login").hidden = true;
+    if (!watching) { watching = true; watchAnswers(); }
+  });
+} else {
+  try {
+    await auth.authStateReady();
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const ref = doc(db, "answers", auth.currentUser.uid);
+    $("quiz").onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      try { await setDoc(ref, {...data, at: serverTimestamp()}); $("quiz").hidden = true; show("editor"); }
+      catch (err) { fail(err); }
+    };
+    show((await getDoc(ref)).exists() ? "editor" : "quiz");
+  } catch (err) { fail(err); }
+}
+</script>
+</body>
+</html>
