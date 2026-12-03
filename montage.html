@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07142f">
+<title>Chakroun Montage</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:#fff;background:#07142f radial-gradient(circle at 80% 0,#1b52c0,#07142f 60%) fixed;min-height:100vh}
+main{max-width:480px;margin:auto;padding:16px}
+h1{text-align:center;color:#ffd21f;margin:8px 0 4px;font-size:28px}
+.sub{text-align:center;color:#b9c8ee;margin:0 0 16px}
+.card{background:#ffffff12;border:1px solid #ffffff24;border-radius:22px;padding:14px;margin-bottom:12px;box-shadow:0 10px 30px #0004}
+label{display:block;margin:12px 0 6px;font-weight:600}
+input,select{width:100%;font:inherit;padding:11px;border-radius:12px;border:0;background:#fff;color:#111}
+input[type=range]{padding:0;background:none;accent-color:#ffd21f}
+button,.btn{display:block;width:100%;font:inherit;font-weight:700;text-align:center;text-decoration:none;border:0;border-radius:14px;padding:12px;margin-top:10px;background:linear-gradient(135deg,#ffe36b,#ffc400);color:#07142f}
+button:disabled{opacity:.5}
+canvas{display:block;max-width:100%;max-height:55vh;margin:auto;border-radius:16px;background:#000}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.mini{padding:6px;font-size:14px}
+summary{font-weight:700}
+small{color:#b9c8ee}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🎬 Chakroun Montage</h1>
+<p class="sub">صاوب الفيديو ديالك من تيليفونك</p>
+<p id="status" style="text-align:center">تسنى شوية...</p>
+
+<form id="quiz" class="card" hidden>
+  <label>سميتك</label><input name="name" required maxlength="60">
+  <label>علاش بغيتي تدخل للتطبيق؟</label><input name="want" required maxlength="200">
+  <label>شكون اللي ورا هاد التطبيق؟</label><input name="who" required maxlength="200">
+  <label>واش سبق ليك سمعتي بيه فالسوشيال ميديا؟</label>
+  <select name="heard" required><option value="">اختار</option><option>نعم</option><option>لا</option></select>
+  <label>واش متابع صفحة مصطفى شقرون ففيسبوك؟</label>
+  <select name="follow" required><option value="">اختار</option><option>نعم</option><option>لا</option></select>
+  <button>دخل للتطبيق ✨</button>
+  <p><small>الأجوبة ديالك كيشوفها صاحب التطبيق. الفيديوهات كتبقى فتيليفونك.</small></p>
+</form>
+
+<section id="editor" hidden>
+  <div class="card"><canvas id="cv" width="720" height="1280"></canvas>
+    <div class="row"><button id="play">▶️ شوف</button><button id="stop">⏹️ حبس</button></div></div>
+  <div class="card">
+    <label class="btn">➕ زيد فيديو<input id="add" type="file" accept="video/*" multiple hidden></label>
+    <div id="clips"></div>
+  </div>
+  <div class="card">
+    <label>القياس</label><select id="size"><option value="720x1280">طويل (TikTok / Reels)</option><option value="720x720">مربع</option><option value="1280x720">عريض (YouTube)</option></select>
+    <label>الفلتر</label><select id="filter"><option value="none">عادي</option><option value="grayscale(1)">أبيض وأسود</option><option value="saturate(1.7) contrast(1.1)">ألوان قوية</option><option value="sepia(.7)">قديم</option><option value="brightness(1.25)">مضوي</option></select>
+    <label>قوة الفلتر</label><input id="power" type="range" min="0" max="100" value="100">
+    <label>الكتابة</label><input id="text" maxlength="60" placeholder="كتب هنا...">
+    <label>بلاصة الكتابة</label><input id="pos" type="range" min="10" max="92" value="85">
+    <label>موسيقى</label><input id="music" type="file" accept="audio/*">
+  </div>
+  <button id="export">💾 صاوب الفيديو</button>
+  <p><small>خلي التطبيق محلول حتى يسالي. الوقت قد طول الفيديو.</small></p>
+  <a id="save" class="btn" hidden>⬇️ نزل الفيديو</a>
+</section>
+
+<section id="admin" hidden><div id="list"></div></section>
+<button id="login" hidden>دخول المدير بـ Google</button>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,query,orderBy,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAqmkinEHDquAVLL3d7Q3Q_72h2P7XSoCo",
+  authDomain: "chakroun-a017a.firebaseapp.com",
+  projectId: "chakroun-a017a",
+  appId: "1:392266869358:web:0eaa91b87a16632c23547f"
+}, "montage");
+const ADMIN = "mostafachakroun811@gmail.com";
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const fail = e => { $("status").hidden = false; $("status").textContent = "وقع مشكل: " + (e.code || e.message); };
+const show = id => { $("status").hidden = true; $(id).hidden = false; };
+
+// ===== المونتاج =====
+const cv = $("cv"), g = cv.getContext("2d");
+let clips = [], current = null, run = 0, ac, recordOut, music = null;
+
+async function audio() {
+  if (!ac) { ac = new AudioContext(); recordOut = ac.createMediaStreamDestination(); }
+  await ac.resume();
+}
+function wire(el) {
+  if (el.wired) return;
+  const s = ac.createMediaElementSource(el);
+  s.connect(ac.destination); s.connect(recordOut); el.wired = true;
+}
+const once = (el, ev) => new Promise((ok, no) => {
+  el.addEventListener(ev, ok, {once: true});
+  el.addEventListener("error", no, {once: true});
+});
+async function seek(v, t) {
+  if (Math.abs(v.currentTime - t) < .05) return;
+  const done = once(v, "seeked"); v.currentTime = t; await done;
+}
+function draw() {
+  g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  if (current?.videoWidth) {
+    const s = Math.min(cv.width / current.videoWidth, cv.height / current.videoHeight);
+    const w = current.videoWidth * s, h = current.videoHeight * s;
+    const x = (cv.width - w) / 2, y = (cv.height - h) / 2;
+    g.drawImage(current, x, y, w, h);
+    if ($("filter").value !== "none") {
+      g.filter = $("filter").value; g.globalAlpha = $("power").value / 100;
+      g.drawImage(current, x, y, w, h);
+      g.filter = "none"; g.globalAlpha = 1;
+    }
+  }
+  const t = $("text").value;
+  if (t) {
+    g.font = "bold 52px system-ui"; g.textAlign = "center"; g.direction = "rtl";
+    g.lineWidth = 8; g.strokeStyle = "#000"; g.fillStyle = "#ffd21f";
+    const y = cv.height * $("pos").value / 100;
+    g.strokeText(t, cv.width / 2, y, cv.width - 40); g.fillText(t, cv.width / 2, y, cv.width - 40);
+  }
+}
+(function loop() { draw(); requestAnimationFrame(loop); })();
+
+function stop() { run++; clips.forEach(c => c.v.pause()); music?.pause(); }
+async function playAll(rec) {
+  stop();
+  const me = run;
+  await audio();
+  if (music) { wire(music); music.currentTime = 0; }
+  for (const c of clips) {
+    if (me !== run) return false;
+    if (rec?.state === "recording") rec.pause();
+    music?.pause();
+    wire(c.v); await seek(c.v, c.start); c.v.playbackRate = c.speed; current = c.v; await c.v.play(); draw();
+    if (rec) rec.state === "inactive" ? rec.start() : rec.resume();
+    music?.play();
+    while (me === run && !c.v.ended && c.v.currentTime < c.end) await new Promise(requestAnimationFrame);
+    c.v.pause();
+  }
+  music?.pause();
+  return me === run;
+}
+function listClips() {
+  $("clips").replaceChildren(...clips.map((c, i) => {
+    const box = document.createElement("div"); box.className = "card";
+    const name = document.createElement("small"); box.append(name);
+    const label = () => name.textContent = `مقطع ${i + 1}: من ${c.start.toFixed(1)} حتى ${c.end.toFixed(1)} ثانية`;
+    for (const key of ["start", "end"]) {
+      const r = document.createElement("input");
+      Object.assign(r, {type: "range", min: 0, max: c.v.duration, step: .1, value: c[key]});
+      r.setAttribute("aria-label", key === "start" ? "البداية" : "النهاية");
+      r.oninput = () => {
+        stop(); c[key] = +r.value;
+        if (c.end - c.start < .5) {
+          if (key === "start") c.start = Math.max(0, c.end - .5); else c.end = Math.min(c.v.duration, c.start + .5);
+          r.value = c[key];
+        }
+        current = c.v; c.v.currentTime = c[key]; label();
+      };
+      const t = document.createElement("label"); t.textContent = key === "start" ? "البداية" : "النهاية";
+      box.append(t, r);
+    }
+    const row = document.createElement("div"); row.className = "row";
+    for (const [txt, act] of [["⬆️ طلع", () => { if (i) [clips[i - 1], clips[i]] = [clips[i], clips[i - 1]]; }],
+                              ["🗑️ حيد", () => { clips.splice(i, 1); current = clips[0]?.v || null; }]]) {
+      const b = document.createElement("button"); b.className = "mini"; b.textContent = txt;
+      b.onclick = () => { stop(); act(); listClips(); };
+      row.append(b);
+    }
+    box.append(row);
+    const sl = document.createElement("label"); sl.textContent = "السرعة";
+    const sp = document.createElement("select");
+    for (const x of [0.5, 1, 1.5, 2]) sp.add(new Option("x" + x, x));
+    sp.value = c.speed; sp.setAttribute("aria-label", "السرعة");
+    sp.onchange = () => { stop(); c.speed = +sp.value; };
+    const cl = document.createElement("label"); cl.textContent = "بلاصة التقسيم";
+    const cut = document.createElement("input");
+    Object.assign(cut, {type: "range", min: 0, max: c.v.duration, step: .1, value: (c.start + c.end) / 2, className: "cut"});
+    cut.oninput = () => { stop(); current = c.v; c.v.currentTime = +cut.value; };
+    const sb = document.createElement("button"); sb.className = "mini split"; sb.textContent = "✂️ قسم من هنا";
+    sb.onclick = async () => {
+      stop();
+      const t = +cut.value;
+      if (t - c.start < .5 || c.end - t < .5) return alert("اختار بلاصة فوسط المقطع");
+      sb.disabled = true;
+      try {
+        const v = await load(c.v.src);
+        const at = clips.indexOf(c);
+        if (at < 0) return;
+        clips.splice(at + 1, 0, {v, start: t, end: c.end, speed: c.speed});
+        c.end = t; listClips();
+      } catch { alert("ما قدرتش نقسم هاد المقطع"); sb.disabled = false; }
+    };
+    box.append(sl, sp, cl, cut, sb); label();
+    return box;
+  }));
+}
+async function load(src) {
+  const v = document.createElement("video");
+  v.playsInline = true; v.preload = "auto"; v.src = src;
+  await once(v, "loadeddata");
+  if (!isFinite(v.duration)) throw new Error("duration");
+  return v;
+}
+$("add").onchange = async e => {
+  for (const f of e.target.files) {
+    try {
+      const v = await load(URL.createObjectURL(f));
+      clips.push({v, start: 0, end: v.duration, speed: 1}); current = v;
+    } catch { alert("هاد الفيديو ما خدمش: " + f.name); }
+  }
+  e.target.value = ""; listClips();
+};
+$("music").onchange = e => {
+  stop();
+  const f = e.target.files[0];
+  music = f ? new Audio(URL.createObjectURL(f)) : null;
+  if (music) music.loop = true;
+};
+$("size").onchange = e => { [cv.width, cv.height] = e.target.value.split("x").map(Number); };
+$("play").onclick = () => clips.length ? playAll().catch(e => alert("وقع مشكل: " + e.message)) : alert("زيد فيديو هو الأول");
+$("stop").onclick = stop;
+$("export").onclick = async () => {
+  if (!clips.length) return alert("زيد فيديو هو الأول");
+  if (!window.MediaRecorder || !cv.captureStream) return alert("استعمل Chrome");
+  $("export").disabled = true; $("save").hidden = true; $("export").textContent = "⏳ كيتصاوب...";
+  try {
+    await audio();
+    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...recordOut.stream.getAudioTracks()]);
+    const type = ["video/mp4", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "video/webm";
+    const rec = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: 5e6});
+    const parts = [];
+    rec.ondataavailable = e => parts.push(e.data);
+    const finished = await playAll(rec);
+    if (rec.state !== "inactive") {
+      const done = new Promise(ok => rec.onstop = ok); rec.stop(); await done;
+    }
+    if (finished) {
+      $("save").href = URL.createObjectURL(new Blob(parts, {type}));
+      $("save").download = "chakroun." + (type.includes("mp4") ? "mp4" : "webm");
+      $("save").hidden = false;
+    }
+  } catch (err) { alert("وقع مشكل: " + err.message); }
+  $("export").disabled = false; $("export").textContent = "💾 صاوب الفيديو";
+};
+
+// ===== الدخول =====
+function watchAnswers() {
+  show("admin");
+  onSnapshot(query(collection(db, "answers"), orderBy("at", "desc")), snap => {
+    const title = document.createElement("h3");
+    title.textContent = "عدد الأجوبة: " + snap.size;
+    $("list").replaceChildren(title, ...snap.docs.map(d => {
+      const a = d.data(), box = document.createElement("details"), sum = document.createElement("summary");
+      box.className = "card";
+      sum.textContent = `${a.name} | متابع: ${a.follow}`;
+      box.append(sum);
+      for (const [k, v] of [["علاش بغا يدخل", a.want], ["شكون ورا التطبيق", a.who], ["سمع بيه", a.heard], ["متابع الصفحة", a.follow]]) {
+        const p = document.createElement("p"); p.textContent = k + ": " + v; box.append(p);
+      }
+      const del = document.createElement("button");
+      del.textContent = "مسح"; del.className = "mini";
+      del.onclick = () => confirm("تمسح هاد الجواب؟") && deleteDoc(d.ref).catch(fail);
+      box.append(del);
+      return box;
+    }));
+  }, fail);
+}
+
+if (location.search.includes("admin")) {
+  let watching = false;
+  $("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail);
+  onAuthStateChanged(auth, u => {
+    if (u?.email !== ADMIN) { $("status").textContent = "هاد الصفحة للمدير فقط"; $("login").hidden = false; return; }
+    $("login").hidden = true;
+    if (!watching) { watching = true; watchAnswers(); }
+  });
+} else {
+  try {
+    await auth.authStateReady();
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const ref = doc(db, "answers", auth.currentUser.uid);
+    $("quiz").onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      try { await setDoc(ref, {...data, at: serverTimestamp()}); $("quiz").hidden = true; show("editor"); }
+      catch (err) { fail(err); }
+    };
+    show((await getDoc(ref)).exists() ? "editor" : "quiz");
+  } catch (err) { fail(err); }
+}
+</script>
+</body>
+</html>
